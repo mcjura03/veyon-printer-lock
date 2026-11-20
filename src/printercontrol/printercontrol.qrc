@@ -1,0 +1,7 @@
+<RCC>
+	<qresource prefix="/printercontrol">
+		<file>printer.png</file>
+		<file>printer-locked.png</file>
+		<file>printer-unlocked.png</file>
+	</qresource>
+</RCC>
