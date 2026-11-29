@@ -50,6 +50,24 @@ Einen Installer gibt es bewusst nicht.
 * Lokal auf einem Rechner (mit Administrator- bzw. root-Rechten), z. B. als Notfall-Entsperrung:
   `veyon-cli printercontrol lock`, `veyon-cli printercontrol unlock`, `veyon-cli printercontrol status`
 
+## Lizenz für den Lehrer-PC
+
+Ab dieser Version gibt es eine **Jahreslizenz pro Lehrer-PC**. Sie legt fest, auf wie vielen Geräten gleichzeitig die Drucker gesperrt sein dürfen. **Ohne Lizenz sind es 5 Geräte.**
+
+* Wählt die Lehrkraft mehr Geräte aus, als die Lizenz erlaubt, kommen die ersten in Namensreihenfolge dran. Bereits gesperrte Geräte zählen mit. Veyon Master zeigt dazu einen Hinweis.
+* **Freigeben geht immer**, auch ohne Lizenz. Gesperrte Geräte bleiben gesperrt, wenn die Lizenz abläuft.
+* Die Lizenz gehört nur auf die **Lehrer-PCs**, die Schülerrechner prüfen nichts. Sie gilt für den Rechner, dessen fest eingebauter Netzwerkadapter (LAN oder WLAN) in der Lizenz steht. USB-, Docking- und VPN-Adapter zählen nicht.
+* Anfrage erzeugen und an kontakt@keepaneyeonit.de senden:
+  `veyon-cli printercontrol license request <datei>` (unter Windows `veyon-wcli`)
+* Lizenz installieren (als Administrator bzw. root):
+  `veyon-cli printercontrol license install <datei.lic>`
+  Die Datei landet in `%ProgramData%\Veyon\Lizenzen\` bzw. `/etc/veyon/lizenzen/`.
+* Status anzeigen: `veyon-cli printercontrol license`
+* Eine Lizenz kann mehrere Add-ons enthalten (`printercontrol`, `printercontrol`, `inputlock`, `keepaneyeonit`). Dieselbe Datei gilt dann für alle.
+* Bei `veyon-cli feature start` gilt die Grenze je Aufruf.
+
+Die Lizenzprüfung regelt die Nutzung der ausgelieferten Builds im Rahmen des Vertrags mit der Schule. Die Rechte aus der GPL bleiben unberührt.
+
 ## Wie funktioniert das?
 
 | Plattform | Sperren | Freigeben |
