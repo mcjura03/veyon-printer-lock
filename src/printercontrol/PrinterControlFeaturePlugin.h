@@ -31,6 +31,7 @@
 
 #include "CommandLinePluginInterface.h"
 #include "FeatureProviderInterface.h"
+#include "KeepAnEyeOnItLicense.h"
 
 class PrinterAccessBackend;
 
@@ -54,7 +55,7 @@ public:
 
 	QVersionNumber version() const override
 	{
-		return QVersionNumber( 1, 0 );
+		return QVersionNumber( 1, 1 );
 	}
 
 	QString name() const override
@@ -97,6 +98,9 @@ public:
 		return m_features;
 	}
 
+	bool startFeature( VeyonMasterInterface& master, const Feature& feature,
+					   const ComputerControlInterfaceList& computerControlInterfaces ) override;
+
 	bool controlFeature( Feature::Uid featureUid, Operation operation, const QVariantMap& arguments,
 						 const ComputerControlInterfaceList& computerControlInterfaces ) override;
 
@@ -111,6 +115,7 @@ public Q_SLOTS:
 	CommandLinePluginInterface::RunResult handle_lock( const QStringList& arguments );
 	CommandLinePluginInterface::RunResult handle_unlock( const QStringList& arguments );
 	CommandLinePluginInterface::RunResult handle_status( const QStringList& arguments );
+	CommandLinePluginInterface::RunResult handle_license( const QStringList& arguments );
 
 private:
 	enum class Command
@@ -120,6 +125,17 @@ private:
 	};
 
 	PrinterAccessBackend& backend() const;
+	bool isLockFeature( Feature::Uid featureUid ) const;
+
+	/**
+	 * Lizenz: Drucker auf höchstens so vielen Geräten gleichzeitig sperren, wie die Lizenz dieses
+	 * Lehrer-PCs erlaubt (ohne Lizenz KeepAnEyeOnItLicense::FreeSeats). Schon gesperrte Geräte bleiben
+	 * in der Liste, die übrigen kommen in Namensreihenfolge dazu. allComputers: alle Geräte des Masters,
+	 * um gesperrte Geräte außerhalb der Auswahl mitzuzählen.
+	 */
+	ComputerControlInterfaceList licensedTargets( const ComputerControlInterfaceList& targets,
+												  const ComputerControlInterfaceList& allComputers,
+												  ComputerControlInterfaceList* refused );
 	void setLockedAsync( bool locked );
 	bool isLockedCached() const;
 
@@ -133,6 +149,9 @@ private:
 	const FeatureList m_features;
 
 	const QMap<QString, QString> m_commands;
+
+	KeepAnEyeOnItLicense::Store m_license{ KeepAnEyeOnItLicense::printerControlProduct() };
+	QElapsedTimer m_lastLicenseNotice;
 
 	// created lazily since only Veyon Server and the CLI need it
 	mutable std::unique_ptr<PrinterAccessBackend> m_backend;

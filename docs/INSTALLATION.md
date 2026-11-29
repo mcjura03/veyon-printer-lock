@@ -107,6 +107,18 @@ veyon-cli printercontrol unlock
 
 Unter Windows heißt das Programm `veyon-wcli.exe` bzw. `veyon-cli.exe` im Veyon-Ordner.
 
+### Lizenz (nur Lehrer-PCs)
+
+Ohne Lizenz lassen sich die Drucker auf 5 Geräten gleichzeitig sperren. Für mehr:
+
+```bash
+veyon-cli printercontrol license request lizenzanfrage.json    # Anfrage an kontakt@keepaneyeonit.de senden
+sudo veyon-cli printercontrol license install R204-LEHRER.lic  # Windows: veyon-wcli als Administrator
+veyon-cli printercontrol license                               # Status
+```
+
+Die Lizenzdatei kann auch von Hand oder per Softwareverteilung nach `%ProgramData%\Veyon\Lizenzen\` bzw. `/etc/veyon/lizenzen/` kopiert werden. Veyon Master liest den Ordner einmal pro Minute neu ein.
+
 ## 5. Fehlersuche
 
 | Problem | Lösung |

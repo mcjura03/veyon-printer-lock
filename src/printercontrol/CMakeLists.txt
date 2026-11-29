@@ -11,6 +11,9 @@ set(printercontrol_SOURCES
 	PrinterControlFeaturePlugin.h
 	PrinterAccessBackend.cpp
 	PrinterAccessBackend.h
+	KeepAnEyeOnItLicense.cpp
+	KeepAnEyeOnItLicense.h
+	KeepAnEyeOnItLicenseKeys.h
 	printercontrol.qrc
 	)
 
@@ -30,5 +33,5 @@ build_veyon_plugin(printercontrol
 	SOURCES ${printercontrol_SOURCES})
 
 if(VEYON_BUILD_WINDOWS)
-	target_link_libraries(printercontrol PRIVATE -ladvapi32)
+	target_link_libraries(printercontrol PRIVATE -ladvapi32 -liphlpapi)
 endif()

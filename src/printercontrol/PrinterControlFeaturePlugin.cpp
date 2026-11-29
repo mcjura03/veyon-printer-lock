@@ -21,11 +21,16 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
+#include <algorithm>
+
+#include <QMessageBox>
+
 #include "CommandLineIO.h"
 #include "ComputerControlInterface.h"
 #include "FeatureMessage.h"
 #include "PrinterAccessBackend.h"
 #include "PrinterControlFeaturePlugin.h"
+#include "VeyonMasterInterface.h"
 #include "VeyonServerInterface.h"
 
 
@@ -70,6 +75,7 @@ PrinterControlFeaturePlugin::PrinterControlFeaturePlugin( QObject* parent ) :
 		{ QStringLiteral("lock"), tr( "Alle Drucker auf diesem Computer sperren" ) },
 		{ QStringLiteral("unlock"), tr( "Alle Drucker auf diesem Computer freigeben" ) },
 		{ QStringLiteral("status"), tr( "Anzeigen, ob die Drucker auf diesem Computer gesperrt sind" ) },
+		{ QStringLiteral("license"), KeepAnEyeOnItLicense::commandLineHelp() },
 	} )
 {
 	// lock/unlock operations are serialized and never block the server's event loop
@@ -99,6 +105,106 @@ QString PrinterControlFeaturePlugin::commandHelp( const QString& command ) const
 
 
 
+bool PrinterControlFeaturePlugin::isLockFeature( Feature::Uid featureUid ) const
+{
+	return featureUid == m_lockPrintersFeature.uid() || featureUid == m_printerControlFeature.uid();
+}
+
+
+
+ComputerControlInterfaceList PrinterControlFeaturePlugin::licensedTargets( const ComputerControlInterfaceList& targets,
+																		   const ComputerControlInterfaceList& allComputers,
+																		   ComputerControlInterfaceList* refused )
+{
+	const auto isLocked = [this]( const ComputerControlInterface::Pointer& computer ) {
+		return computer->activeFeatures().contains( m_printersLockedFeature.uid() );
+	};
+
+	QStringList names;
+	QList<bool> active;
+	for( const auto& computer : targets )
+	{
+		names.append( computer->computerName() );
+		active.append( isLocked( computer ) );
+	}
+	int lockedElsewhere = 0;
+	for( const auto& computer : allComputers )
+	{
+		if( targets.contains( computer ) == false && isLocked( computer ) )
+		{
+			++lockedElsewhere;
+		}
+	}
+
+	const auto allowed = KeepAnEyeOnItLicense::allowedTargets( names, active, lockedElsewhere, m_license.seats() );
+	ComputerControlInterfaceList result;
+	for( int i = 0; i < targets.size(); ++i )
+	{
+		if( allowed.contains( i ) )
+		{
+			result.append( targets.at( i ) );
+		}
+		else if( refused )
+		{
+			refused->append( targets.at( i ) );
+		}
+	}
+	return result;
+}
+
+
+
+bool PrinterControlFeaturePlugin::startFeature( VeyonMasterInterface& master, const Feature& feature,
+												const ComputerControlInterfaceList& computerControlInterfaces )
+{
+	if( isLockFeature( feature.uid() ) == false )
+	{
+		return controlFeature( feature.uid(), Operation::Start, {}, computerControlInterfaces );
+	}
+
+	// never lock the teacher's own computer, even if it is listed in the room
+	auto targets = computerControlInterfaces;
+	targets.removeLocalHostInterfaces();
+
+	ComputerControlInterfaceList refused;
+	const auto licensed = licensedTargets( targets, master.allComputerControlInterfaces(), &refused );
+	sendFeatureMessage( FeatureMessage{ m_lockPrintersFeature.uid(), Command::Lock }, licensed );
+
+	if( refused.isEmpty() )
+	{
+		return true;
+	}
+
+	QStringList names;
+	for( const auto& computer : std::as_const( refused ) )
+	{
+		names.append( computer->computerName() );
+	}
+	vWarning() << "PrinterControl: license allows" << m_license.seats() << "locked computers, not locking" << names;
+
+	// at most one notice every 10 seconds, never blocking
+	if( m_lastLicenseNotice.isValid() && m_lastLicenseNotice.hasExpired( 10000 ) == false )
+	{
+		return true;
+	}
+	m_lastLicenseNotice.start();
+	std::sort( names.begin(), names.end() );
+	const QString shown = names.mid( 0, 10 ).join( QStringLiteral(", ") ) + ( names.size() > 10 ? QStringLiteral(", …") : QString() );
+	auto* box = new QMessageBox( QMessageBox::Information, tr( "Drucker sperren" ),
+								 tr( "Die Lizenz dieses Lehrer-PCs erlaubt Druckersperren auf %1 Geräten gleichzeitig. "
+									 "Auf %2 Gerät(en) wurden die Drucker nicht gesperrt: %3" )
+									 .arg( m_license.seats() ).arg( refused.size() ).arg( shown ),
+								 QMessageBox::Ok, master.mainWindow() );
+	box->setInformativeText( m_license.summary() );
+	box->setAttribute( Qt::WA_DeleteOnClose );
+	box->setModal( false );
+	box->show();
+
+	return true;
+}
+
+
+
 bool PrinterControlFeaturePlugin::controlFeature( Feature::Uid featureUid, Operation operation,
 												  const QVariantMap& arguments,
 												  const ComputerControlInterfaceList& computerControlInterfaces )
@@ -121,7 +227,9 @@ bool PrinterControlFeaturePlugin::controlFeature( Feature::Uid featureUid, Opera
 		auto targets = computerControlInterfaces;
 		targets.removeLocalHostInterfaces();
 
-		sendFeatureMessage( FeatureMessage{ m_lockPrintersFeature.uid(), Command::Lock }, targets );
+		// without Veyon Master (e.g. veyon-cli): license limit only within the given computers
+		sendFeatureMessage( FeatureMessage{ m_lockPrintersFeature.uid(), Command::Lock },
+							licensedTargets( targets, {}, nullptr ) );
 	}
 	else
 	{
@@ -228,6 +336,23 @@ CommandLinePluginInterface::RunResult PrinterControlFeaturePlugin::handle_status
 	CommandLineIO::print( tr( "Backend: %1" ).arg( backend().name() ) );
 
 	return NoResult;
+}
+
+
+
+CommandLinePluginInterface::RunResult PrinterControlFeaturePlugin::handle_license( const QStringList& arguments )
+{
+	QString output;
+	const bool ok = KeepAnEyeOnItLicense::commandLine( KeepAnEyeOnItLicense::printerControlProduct(), arguments, &output );
+	if( ok )
+	{
+		CommandLineIO::print( output );
+	}
+	else
+	{
+		CommandLineIO::error( output );
+	}
+	return ok ? Successful : Failed;
 }
 
 

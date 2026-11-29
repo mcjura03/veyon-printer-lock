@@ -141,13 +141,15 @@ CXXFLAGS=(
 )
 rm -f "$WORK/obj/"*.o
 for f in "$SRC/PrinterControlFeaturePlugin.cpp" "$SRC/PrinterAccessBackend.cpp" "$SRC/WindowsPrinterAccessBackend.cpp" \
+         "$SRC/KeepAnEyeOnItLicense.cpp" \
          "$WORK/gen/moc_PrinterControlFeaturePlugin.cpp" "$WORK/gen/qrc_printercontrol.cpp"; do
 	"$CXX" "${CXXFLAGS[@]}" "${DEFINES[@]}" "${INCLUDES[@]}" -c "$f" -o "$WORK/obj/$(basename "${f%.cpp}").o"
 done
 
 # 8) linken: direkt gegen die DLLs des Installers, ASLR/DEP aktiv
 "$CXX" -shared -o "$WORK/printercontrol.dll" "$WORK/obj/"*.o \
-	"$VEYONWIN/veyon-core.dll" "$VEYONWIN/Qt6Core.dll" "$VEYONWIN/Qt6Gui.dll" -ladvapi32 \
+	"$VEYONWIN/veyon-core.dll" "$VEYONWIN/Qt6Core.dll" "$VEYONWIN/Qt6Gui.dll" "$VEYONWIN/Qt6Widgets.dll" \
+	"$VEYONWIN/libqca-qt6.dll" -ladvapi32 -liphlpapi \
 	-fstack-protector-strong -Wl,-Bstatic -lssp -Wl,-Bdynamic \
 	-Wl,--no-undefined -Wl,--dynamicbase -Wl,--nxcompat -Wl,--high-entropy-va
 
