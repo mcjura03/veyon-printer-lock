@@ -2,7 +2,7 @@
 
 Das Format orientiert sich an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/). Die Versionen folgen [Semantic Versioning](https://semver.org/lang/de/).
 
-## [1.1.0] – 2026-11-29
+## [1.1.0] – 2026-12-05
 
 ### Hinzugefügt
 - Jahreslizenz pro Lehrer-PC: Drucker werden auf höchstens so vielen Geräten gleichzeitig gesperrt, wie die Lizenz erlaubt
@@ -17,6 +17,13 @@ Das Format orientiert sich an [Keep a Changelog](https://keepachangelog.com/de/1
 
 ### Geändert
 - Windows-Build: zusätzlich gegen `Qt6Widgets.dll`, `libqca-qt6.dll` (aus Veyon) und `iphlpapi` gelinkt.
+- Releases gibt es jetzt **pro Veyon-Version** (4.11.4 bis 4.11.6), jeweils für Windows x64 und Linux x86_64, mit
+  `INSTALLATION.txt`, `LICENSE`, `DISCLAIMER.md` und `THIRD-PARTY-NOTICES.md` (`scripts/package-release.sh`).
+- Haftungsausschluss: unentgeltlicher Download und Jahreslizenz getrennt.
+
+### Behoben
+- Windows-Build exportiert `veyonPluginBuildVersion()` wie `build_veyon_plugin()` ab Veyon 4.11.5. Ohne diese
+  Funktion lädt Veyon ab 4.11.5 das Plugin nicht; PrinterControl 1.0.0 läuft daher nur mit Veyon 4.11.4.
 
 ## [1.0.0] – 2026-11-20
 
