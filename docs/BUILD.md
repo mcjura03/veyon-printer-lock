@@ -2,6 +2,7 @@
 
 Das Plugin wird gegen **genau die Veyon-Version** gebaut, die auf den Rechnern läuft.
 Die Skripte nehmen standardmäßig `v4.11.4`. Eine andere Version gibst du als Parameter an, z. B. `scripts/build-linux.sh v4.11.5`.
+Ab Veyon 4.11.5 ist ein Build pro Version Pflicht: Veyon prüft beim Laden die Funktion `veyonPluginBuildVersion()` und lehnt Plugins ab, die für eine andere Version gebaut wurden. Der Windows-Build erzeugt sie aus `cmake/modules/VeyonPluginBuildVersion.cpp.in` von Veyon, der Linux-Build über `build_veyon_plugin()`.
 
 ## Linux
 
@@ -16,7 +17,7 @@ sudo apt install git cmake ninja-build g++ qt6-base-dev qt6-5compat-dev qt6-l10n
 scripts/build-linux.sh
 ```
 
-Das Ergebnis liegt in `dist/linux/printercontrol.so`.
+Das Ergebnis liegt in `dist/<VEYON_TAG>/linux/printercontrol.so`.
 
 Alternativ kannst du `src/printercontrol` von Hand nach `veyon/plugins/printercontrol` kopieren und Veyon ganz normal mit CMake bauen.
 Das Plugin wird dann automatisch mitgebaut und mit installiert.
@@ -31,7 +32,9 @@ sudo apt install git curl python3 cmake ninja-build g++ g++-mingw-w64-x86-64-pos
 scripts/build-windows-mingw.sh
 ```
 
-Das Ergebnis liegt in `dist/windows-x64/printercontrol.dll`. Ein Durchlauf dauert etwa 5 Minuten, die meiste Zeit braucht `moc`.
+Das Ergebnis liegt in `dist/<VEYON_TAG>/windows-x64/printercontrol.dll`. Der erste Durchlauf dauert etwa 5 Minuten, die meiste Zeit braucht `moc`; weitere Veyon-Versionen mit derselben Qt-Version nutzen das gebaute `moc` mit.
+
+Release-Pakete aller gebauten Versionen: `scripts/package-release.sh 1.1.0 v4.11.4 v4.11.5 v4.11.6` (Ergebnis in `dist/release-1.1.0/`).
 
 So funktioniert das Skript:
 1. Es lädt den **offiziellen Veyon-Installer** von GitHub und entpackt ihn. Gelinkt wird direkt gegen dessen `veyon-core.dll`, `Qt6Core.dll` und `Qt6Gui.dll`.

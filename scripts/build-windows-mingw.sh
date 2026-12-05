@@ -20,15 +20,20 @@
 #
 # Aufruf:  scripts/build-windows-mingw.sh [VEYON_TAG]      (Standard: v4.11.4)
 #          QT_RPM_URL=<url> scripts/build-windows-mingw.sh  (Fedora-Paket von Hand vorgeben)
-# Ergebnis: dist/windows-x64/printercontrol.dll
+# Ergebnis: dist/<VEYON_TAG>/windows-x64/printercontrol.dll
+#
+# Ab Veyon 4.11.5 lädt Veyon nur Plugins, die für genau dieselbe Version (major.minor.patch) gebaut
+# wurden (exportierte Funktion veyonPluginBuildVersion()). Für jede Veyon-Version gibt es daher einen
+# eigenen Arbeitsordner und Build; Downloads und das Host-Qt werden geteilt.
 
 set -euo pipefail
 
 VEYON_TAG="${1:-v4.11.4}"
 VERSION="${VEYON_TAG#v}"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-WORK="$ROOT/build-windows"
-DIST="$ROOT/dist/windows-x64"
+SHARED="$ROOT/build-windows/_shared"
+WORK="$ROOT/build-windows/$VEYON_TAG"
+DIST="$ROOT/dist/$VEYON_TAG/windows-x64"
 SRC="$ROOT/src/printercontrol"
 
 CXX=x86_64-w64-mingw32-g++-posix
@@ -36,7 +41,7 @@ STRIP=x86_64-w64-mingw32-strip
 QCAINC=/usr/include/Qca-qt6/QtCrypto
 FEDORA=https://dl.fedoraproject.org/pub
 
-mkdir -p "$WORK/gen" "$WORK/obj" "$WORK/dl" "$DIST"
+mkdir -p "$WORK/gen" "$WORK/obj" "$WORK/dl" "$SHARED" "$DIST"
 export LC_ALL=C.UTF-8
 
 # 1) Veyon-Quellcode (nur Header werden benötigt, keine Submodule)
@@ -91,15 +96,17 @@ HDRVER="${HDRVER:-$(echo "$QT_RPM_URL" | sed -E 's/.*mingw64-qt6-qtbase-([0-9.]+
 echo "* Qt-Header: $HDRVER"
 
 # 4) moc/rcc in derselben Qt-Version für Linux bauen
-if [ ! -x "$WORK/qt-host/libexec/moc" ]; then
-	git clone --depth 1 --branch "v$HDRVER" https://github.com/qt/qtbase.git "$WORK/qtbase-src"
-	cmake -S "$WORK/qtbase-src" -B "$WORK/qt-host" -G Ninja -DCMAKE_BUILD_TYPE=Release \
+QTHOSTDIR="$SHARED/qt-host-$HDRVER"
+if [ ! -x "$QTHOSTDIR/libexec/moc" ]; then
+	rm -rf "$SHARED/qtbase-src-$HDRVER"
+	git clone --depth 1 --branch "v$HDRVER" https://github.com/qt/qtbase.git "$SHARED/qtbase-src-$HDRVER"
+	cmake -S "$SHARED/qtbase-src-$HDRVER" -B "$QTHOSTDIR" -G Ninja -DCMAKE_BUILD_TYPE=Release \
 		-DQT_BUILD_TESTS=OFF -DQT_BUILD_EXAMPLES=OFF -DFEATURE_gui=OFF -DFEATURE_network=OFF \
 		-DFEATURE_sql=OFF -DFEATURE_testlib=OFF -DFEATURE_xml=OFF -DFEATURE_dbus=OFF \
 		-DFEATURE_concurrent=OFF -DFEATURE_widgets=OFF -DFEATURE_icu=OFF -DFEATURE_glib=OFF > /dev/null
-	ninja -C "$WORK/qt-host" moc rcc > /dev/null
+	ninja -C "$QTHOSTDIR" moc rcc > /dev/null
 fi
-QTHOST="$WORK/qt-host/libexec"
+QTHOST="$QTHOSTDIR/libexec"
 
 # 5) veyonconfig.h für Windows (wird sonst von CMake erzeugt)
 cat > "$WORK/gen/veyonconfig.h" <<EOF
@@ -107,6 +114,7 @@ cat > "$WORK/gen/veyonconfig.h" <<EOF
 #define VEYON_VERSION "${VERSION}"
 #define VEYON_VERSION_MAJOR ${VERSION%%.*}
 #define VEYON_VERSION_MINOR $(echo "$VERSION" | cut -d. -f2)
+#define VEYON_VERSION_PATCH $(echo "$VERSION" | cut -d. -f3)
 #define VEYON_PLUGIN_DIR "plugins"
 #define VEYON_TRANSLATIONS_DIR "translations"
 #define VEYON_EXECUTABLE_SUFFIX ".exe"
@@ -114,6 +122,14 @@ cat > "$WORK/gen/veyonconfig.h" <<EOF
 #define CMAKE_BINARY_DIR ""
 #define CMAKE_INSTALL_PREFIX ""
 EOF
+
+# 5b) Build-Version des Plugins (wie build_veyon_plugin() ab Veyon 4.11.5)
+BUILDVERSION_SRC=""
+if [ -f "$WORK/veyon/cmake/modules/VeyonPluginBuildVersion.cpp.in" ]; then
+	BUILDVERSION_SRC="$WORK/gen/printercontrol-build-version.cpp"
+	sed "s/@VEYON_PLUGIN_BUILD_VERSION@/${VERSION}/" \
+		"$WORK/veyon/cmake/modules/VeyonPluginBuildVersion.cpp.in" > "$BUILDVERSION_SRC"
+fi
 
 # 6) moc / rcc
 DEFINES=(
@@ -142,7 +158,7 @@ CXXFLAGS=(
 rm -f "$WORK/obj/"*.o
 for f in "$SRC/PrinterControlFeaturePlugin.cpp" "$SRC/PrinterAccessBackend.cpp" "$SRC/WindowsPrinterAccessBackend.cpp" \
          "$SRC/KeepAnEyeOnItLicense.cpp" \
-         "$WORK/gen/moc_PrinterControlFeaturePlugin.cpp" "$WORK/gen/qrc_printercontrol.cpp"; do
+         "$WORK/gen/moc_PrinterControlFeaturePlugin.cpp" "$WORK/gen/qrc_printercontrol.cpp" $BUILDVERSION_SRC; do
 	"$CXX" "${CXXFLAGS[@]}" "${DEFINES[@]}" "${INCLUDES[@]}" -c "$f" -o "$WORK/obj/$(basename "${f%.cpp}").o"
 done
 

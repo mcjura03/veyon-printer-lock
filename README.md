@@ -19,10 +19,13 @@ Das gilt für lokale Drucker, Netzwerkdrucker und virtuelle Drucker.
 
 | Plattform                     | Datei                | Getestet mit / gebaut für   |
 |-------------------------------|----------------------|-----------------------------|
-| Windows 10/11, 64 Bit         | `printercontrol.dll` | Veyon 4.11.4 (x64, Qt 6.10) |
-| Linux x86_64 (Ubuntu 24.04)   | `printercontrol.so`  | Veyon 4.11.4, Qt 6          |
+| Windows 10/11, 64 Bit         | `printercontrol.dll` | Veyon 4.11.4 bis 4.11.6 (x64, Qt 6.10) |
+| Linux x86_64 (Ubuntu 24.04)   | `printercontrol.so`  | Veyon 4.11.4 bis 4.11.6, Qt 6          |
 
-Andere Veyon-Versionen (z. B. 4.12 oder 5.x) oder andere Linux-Distributionen brauchen eventuell einen eigenen Build, siehe [docs/BUILD.md](docs/BUILD.md).
+**Für jede Veyon-Version gibt es ein eigenes Paket**, z. B. `printercontrol-1.1.0-veyon-4.11.6-windows-x64.zip`.
+Veyon lädt ab 4.11.5 nur Plugins, die für genau die installierte Version gebaut wurden. Nach einem Veyon-Update
+das Paket für die neue Version installieren. Andere Veyon-Versionen oder Linux-Distributionen brauchen einen eigenen
+Build, siehe [docs/BUILD.md](docs/BUILD.md).
 
 ## Installation (kurz)
 
